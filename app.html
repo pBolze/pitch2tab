@@ -12,9 +12,9 @@ body {
     background: #1e1e1e;
     color: white;
     display: flex;
-    height: 100vh;
-    align-items: center;
     justify-content: center;
+    align-items: center;
+    height: 100vh;
 }
 
 #app {
@@ -57,21 +57,21 @@ button {
     <div id="noteDisplay"></div>
 </div>
 
-<!-- Nur für Anwendungsverhalten -->
-<script src="https://unpkg.com/pitchy@4.1.0/dist/pitchy.umd.js"></script>
+<script type="module">
 
-<script>
+import { PitchDetector } from "./pitchy.js";
+
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 const noteDisplay = document.getElementById("noteDisplay");
 
-let audioContext = null;
-let analyser = null;
-let mediaStream = null;
-let source = null;
-let detector = null;
-let inputBuffer = null;
-let animationFrameId = null;
+let audioContext;
+let analyser;
+let source;
+let stream;
+let detector;
+let inputBuffer;
+let animationId;
 
 const NOTE_NAMES = [
     "C", "#C", "D", "#D", "E", "F",
@@ -82,10 +82,10 @@ function frequencyToNote(freq) {
     const midi = Math.round(69 + 12 * Math.log2(freq / 440));
     const octave = Math.floor(midi / 12) - 1;
     const note = NOTE_NAMES[(midi % 12 + 12) % 12];
-    return `${note}${octave}`;
+    return note + octave;
 }
 
-function processAudio() {
+function detectPitch() {
     analyser.getFloatTimeDomainData(inputBuffer);
 
     const [pitch, clarity] = detector.findPitch(
@@ -93,23 +93,17 @@ function processAudio() {
         audioContext.sampleRate
     );
 
-    /*
-      clarity:
-      0 = Rauschen
-      1 = sehr sauberer Einzelton
-
-      Für einstimmige Instrumente ist 0.9 ein guter Startwert.
-    */
     if (pitch > 0 && clarity > 0.9) {
         noteDisplay.textContent = frequencyToNote(pitch);
     }
 
-    animationFrameId = requestAnimationFrame(processAudio);
+    animationId = requestAnimationFrame(detectPitch);
 }
 
 async function start() {
     try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
+
+        stream = await navigator.mediaDevices.getUserMedia({
             audio: {
                 echoCancellation: false,
                 noiseSuppression: false,
@@ -119,7 +113,7 @@ async function start() {
 
         audioContext = new AudioContext();
 
-        source = audioContext.createMediaStreamSource(mediaStream);
+        source = audioContext.createMediaStreamSource(stream);
 
         analyser = audioContext.createAnalyser();
         analyser.fftSize = 2048;
@@ -128,34 +122,36 @@ async function start() {
 
         inputBuffer = new Float32Array(analyser.fftSize);
 
-        detector = Pitchy.PitchDetector.forFloat32Array(
+        detector = PitchDetector.forFloat32Array(
             analyser.fftSize
         );
 
         startBtn.style.display = "none";
         stopBtn.style.display = "inline-block";
 
-        processAudio();
+        detectPitch();
 
     } catch (err) {
-        alert("Mikrofonzugriff fehlgeschlagen: " + err.message);
+        console.error(err);
+        alert("Mikrofonzugriff fehlgeschlagen");
     }
 }
 
 function stop() {
-    if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
+
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
+
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
     }
 
     if (source) {
         source.disconnect();
         source = null;
-    }
-
-    if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop());
-        mediaStream = null;
     }
 
     if (audioContext) {
@@ -175,6 +171,7 @@ function stop() {
 
 startBtn.addEventListener("click", start);
 stopBtn.addEventListener("click", stop);
+
 </script>
 
 </body>
