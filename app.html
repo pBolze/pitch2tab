@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Live Note Detection</title>
+<title>Pitch Detector</title>
 
 <style>
 body {
     margin: 0;
-    font-family: Arial, sans-serif;
     background: #1e1e1e;
     color: white;
+    font-family: Arial, sans-serif;
     display: flex;
-    justify-content: center;
-    align-items: center;
     height: 100vh;
+    align-items: center;
+    justify-content: center;
 }
 
 #app {
@@ -42,9 +42,9 @@ button {
 
 #noteDisplay {
     margin-top: 40px;
+    min-height: 120px;
     font-size: 5rem;
     font-weight: bold;
-    min-height: 6rem;
 }
 </style>
 </head>
@@ -57,21 +57,16 @@ button {
     <div id="noteDisplay"></div>
 </div>
 
-<script type="module">
-
-import { PitchDetector } from "./pitchy.js";
-
+<script>
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 const noteDisplay = document.getElementById("noteDisplay");
 
-let audioContext;
-let analyser;
-let source;
-let stream;
-let detector;
-let inputBuffer;
-let animationId;
+let audioContext = null;
+let analyser = null;
+let stream = null;
+let animationId = null;
+let buffer = null;
 
 const NOTE_NAMES = [
     "C", "#C", "D", "#D", "E", "F",
@@ -80,24 +75,70 @@ const NOTE_NAMES = [
 
 function frequencyToNote(freq) {
     const midi = Math.round(69 + 12 * Math.log2(freq / 440));
-    const octave = Math.floor(midi / 12) - 1;
     const note = NOTE_NAMES[(midi % 12 + 12) % 12];
+    const octave = Math.floor(midi / 12) - 1;
     return note + octave;
 }
 
-function detectPitch() {
-    analyser.getFloatTimeDomainData(inputBuffer);
+function autoCorrelate(buf, sampleRate) {
+    const size = buf.length;
 
-    const [pitch, clarity] = detector.findPitch(
-        inputBuffer,
+    let rms = 0;
+    for (let i = 0; i < size; i++) {
+        rms += buf[i] * buf[i];
+    }
+
+    rms = Math.sqrt(rms / size);
+
+    if (rms < 0.02) {
+        return -1;
+    }
+
+    let bestOffset = -1;
+    let bestCorrelation = 0;
+
+    const maxSamples = Math.floor(size / 2);
+
+    for (let offset = 8; offset < maxSamples; offset++) {
+
+        let correlation = 0;
+
+        for (let i = 0; i < maxSamples; i++) {
+            correlation += Math.abs(
+                buf[i] - buf[i + offset]
+            );
+        }
+
+        correlation = 1 - (correlation / maxSamples);
+
+        if (correlation > bestCorrelation) {
+            bestCorrelation = correlation;
+            bestOffset = offset;
+        }
+    }
+
+    if (bestCorrelation < 0.9) {
+        return -1;
+    }
+
+    return sampleRate / bestOffset;
+}
+
+function processAudio() {
+
+    analyser.getFloatTimeDomainData(buffer);
+
+    const pitch = autoCorrelate(
+        buffer,
         audioContext.sampleRate
     );
 
-    if (pitch > 0 && clarity > 0.9) {
-        noteDisplay.textContent = frequencyToNote(pitch);
+    if (pitch > 0) {
+        noteDisplay.textContent =
+            frequencyToNote(pitch);
     }
 
-    animationId = requestAnimationFrame(detectPitch);
+    animationId = requestAnimationFrame(processAudio);
 }
 
 async function start() {
@@ -113,31 +154,28 @@ async function start() {
 
         audioContext = new AudioContext();
 
-        source = audioContext.createMediaStreamSource(stream);
+        const source =
+            audioContext.createMediaStreamSource(stream);
 
         analyser = audioContext.createAnalyser();
-        analyser.fftSize = 2048;
+        analyser.fftSize = 4096;
 
         source.connect(analyser);
 
-        inputBuffer = new Float32Array(analyser.fftSize);
-
-        detector = PitchDetector.forFloat32Array(
-            analyser.fftSize
-        );
+        buffer = new Float32Array(analyser.fftSize);
 
         startBtn.style.display = "none";
         stopBtn.style.display = "inline-block";
 
-        detectPitch();
+        processAudio();
 
     } catch (err) {
         console.error(err);
-        alert("Mikrofonzugriff fehlgeschlagen");
+        alert("Konnte Mikrofon nicht öffnen");
     }
 }
 
-function stop() {
+async function stop() {
 
     if (animationId) {
         cancelAnimationFrame(animationId);
@@ -149,19 +187,13 @@ function stop() {
         stream = null;
     }
 
-    if (source) {
-        source.disconnect();
-        source = null;
-    }
-
     if (audioContext) {
-        audioContext.close();
+        await audioContext.close();
         audioContext = null;
     }
 
     analyser = null;
-    detector = null;
-    inputBuffer = null;
+    buffer = null;
 
     noteDisplay.textContent = "";
 
