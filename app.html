@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Note Detection</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #1e1e1e;
+    color: white;
+    display: flex;
+    height: 100vh;
+    align-items: center;
+    justify-content: center;
+}
+
+#app {
+    text-align: center;
+}
+
+button {
+    font-size: 1.4rem;
+    padding: 12px 32px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#startBtn {
+    background: #2e8b57;
+    color: white;
+}
+
+#stopBtn {
+    background: #c0392b;
+    color: white;
+    display: none;
+}
+
+#noteDisplay {
+    margin-top: 40px;
+    font-size: 5rem;
+    font-weight: bold;
+    min-height: 6rem;
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+    <button id="startBtn">Start</button>
+    <button id="stopBtn">Stop</button>
+
+    <div id="noteDisplay"></div>
+</div>
+
+<!-- Nur für Anwendungsverhalten -->
+<script src="https://unpkg.com/pitchy@4.1.0/dist/pitchy.umd.js"></script>
+
+<script>
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const noteDisplay = document.getElementById("noteDisplay");
+
+let audioContext = null;
+let analyser = null;
+let mediaStream = null;
+let source = null;
+let detector = null;
+let inputBuffer = null;
+let animationFrameId = null;
+
+const NOTE_NAMES = [
+    "C", "#C", "D", "#D", "E", "F",
+    "#F", "G", "#G", "A", "#A", "B"
+];
+
+function frequencyToNote(freq) {
+    const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+    const octave = Math.floor(midi / 12) - 1;
+    const note = NOTE_NAMES[(midi % 12 + 12) % 12];
+    return `${note}${octave}`;
+}
+
+function processAudio() {
+    analyser.getFloatTimeDomainData(inputBuffer);
+
+    const [pitch, clarity] = detector.findPitch(
+        inputBuffer,
+        audioContext.sampleRate
+    );
+
+    /*
+      clarity:
+      0 = Rauschen
+      1 = sehr sauberer Einzelton
+
+      Für einstimmige Instrumente ist 0.9 ein guter Startwert.
+    */
+    if (pitch > 0 && clarity > 0.9) {
+        noteDisplay.textContent = frequencyToNote(pitch);
+    }
+
+    animationFrameId = requestAnimationFrame(processAudio);
+}
+
+async function start() {
+    try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+            }
+        });
+
+        audioContext = new AudioContext();
+
+        source = audioContext.createMediaStreamSource(mediaStream);
+
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+
+        source.connect(analyser);
+
+        inputBuffer = new Float32Array(analyser.fftSize);
+
+        detector = Pitchy.PitchDetector.forFloat32Array(
+            analyser.fftSize
+        );
+
+        startBtn.style.display = "none";
+        stopBtn.style.display = "inline-block";
+
+        processAudio();
+
+    } catch (err) {
+        alert("Mikrofonzugriff fehlgeschlagen: " + err.message);
+    }
+}
+
+function stop() {
+    if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
+
+    if (source) {
+        source.disconnect();
+        source = null;
+    }
+
+    if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+    }
+
+    if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+    }
+
+    analyser = null;
+    detector = null;
+    inputBuffer = null;
+
+    noteDisplay.textContent = "";
+
+    stopBtn.style.display = "none";
+    startBtn.style.display = "inline-block";
+}
+
+startBtn.addEventListener("click", start);
+stopBtn.addEventListener("click", stop);
+</script>
+
+</body>
+</html>
