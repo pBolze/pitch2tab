@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pitch Detector</title>
+<title>Chromatic Harmonica Tabs</title>
 
 <style>
 body {
@@ -41,10 +41,26 @@ button {
 }
 
 #noteDisplay {
-    margin-top: 40px;
-    min-height: 120px;
+    margin-top: 35px;
+    min-height: 90px;
     font-size: 5rem;
     font-weight: bold;
+}
+
+#tabDisplay {
+    min-height: 70px;
+    font-size: 3rem;
+    color: #66ccff;
+}
+
+#octaveControls {
+    margin-top: 20px;
+}
+
+#octaveControls button {
+    margin: 0 8px;
+    font-size: 1rem;
+    padding: 8px 16px;
 }
 </style>
 </head>
@@ -55,12 +71,22 @@ button {
     <button id="stopBtn">Stop</button>
 
     <div id="noteDisplay"></div>
+	<div id="tabDisplay"></div>
+
+	<div id="octaveControls">
+		<button id="octaveDownBtn">Octave -1</button>
+		<button id="octaveUpBtn">Octave +1</button>
+	</div>
 </div>
 
 <script>
+
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 const noteDisplay = document.getElementById("noteDisplay");
+const tabDisplay = document.getElementById("tabDisplay");
+const octaveDownBtn = document.getElementById("octaveDownBtn");
+const octaveUpBtn = document.getElementById("octaveUpBtn");
 
 let audioContext = null;
 let analyser = null;
@@ -68,24 +94,167 @@ let stream = null;
 let animationId = null;
 let buffer = null;
 
+let candidateNote = null;
+let candidateSince = 0;
+let displayedNote = null;
+let tabOctaveOffset = 0;
+
+const NOTE_HOLD_MS = 50;
+const OCTAVE_JUMP_HOLD_MS = 100;
+
 const NOTE_NAMES = [
     "C", "#C", "D", "#D", "E", "F",
     "#F", "G", "#G", "A", "#A", "B"
 ];
 
-function frequencyToNote(freq) {
-    const midi = Math.round(69 + 12 * Math.log2(freq / 440));
-    const note = NOTE_NAMES[(midi % 12 + 12) % 12];
-    const octave = Math.floor(midi / 12) - 1;
-    return note + octave;
+const HARMONICA_TABS = {
+
+    "C4":  "+1",
+    "#C4": "+1 S",
+    "D4":  "-1",
+    "#D4": "-1 S",
+    "E4":  "+2",
+    "F4":  "-2",
+    "#F4": "-2 S",
+    "G4":  "+3",
+    "#G4": "+3 S",
+    "A4":  "-3",
+    "#A4": "-3 S",
+    "B4":  "-4",
+
+    "C5":  "+4",
+    "#C5": "+4 S",
+    "D5":  "-5",
+    "#D5": "-5 S",
+    "E5":  "+6",
+    "F5":  "-6",
+    "#F5": "-6 S",
+    "G5":  "+7",
+    "#G5": "+7 S",
+    "A5":  "-7",
+    "#A5": "-7 S",
+    "B5":  "-8",
+
+    "C6":  "+8",
+    "#C6": "+8 S",
+    "D6":  "-9",
+    "#D6": "-9 S",
+    "E6":  "+10",
+    "F6":  "-10",
+    "#F6": "-10 S",
+    "G6":  "+11",
+    "#G6": "+11 S",
+    "A6":  "-11",
+    "#A6": "-11 S",
+    "B6":  "-12",
+
+    "C7":  "+12",
+    "#C7": "+12 S"
+};
+
+function frequencyToMidi(freq) {
+    return Math.round(
+        69 + 12 * Math.log2(freq / 440)
+    );
 }
 
-function autoCorrelate(buf, sampleRate) {
-    const size = buf.length;
+function midiToNote(midi) {
+
+    const name =
+        NOTE_NAMES[(midi % 12 + 12) % 12];
+
+    const octave =
+        Math.floor(midi / 12) - 1;
+
+    return name + octave;
+}
+
+function frequencyToNote(freq) {
+    return midiToNote(
+        frequencyToMidi(freq)
+    );
+}
+
+function noteToMidi(note) {
+
+    const match =
+        note.match(/^(#?[A-G])(-?\d+)$/);
+
+    if (!match) return null;
+
+    const noteName = match[1];
+    const octave = parseInt(match[2], 10);
+
+    const index =
+        NOTE_NAMES.indexOf(noteName);
+
+    if (index < 0) return null;
+
+    return (octave + 1) * 12 + index;
+}
+
+function transposeNote(note, semitones) {
+
+    const midi = noteToMidi(note);
+
+    if (midi === null) {
+        return note;
+    }
+
+    return midiToNote(midi + semitones);
+}
+
+function updateTabDisplay(note) {
+
+    const transposedNote =
+        transposeNote(
+            note,
+            tabOctaveOffset * 12
+        );
+
+    const tab =
+        HARMONICA_TABS[transposedNote];
+
+    tabDisplay.textContent =
+        tab ??
+        ("? (" + transposedNote + ")");
+}
+
+function requiredHoldTime(note) {
+
+    if (!displayedNote) {
+        return NOTE_HOLD_MS;
+    }
+
+    const oldMidi =
+        noteToMidi(displayedNote);
+
+    const newMidi =
+        noteToMidi(note);
+
+    if (oldMidi === null ||
+        newMidi === null) {
+        return NOTE_HOLD_MS;
+    }
+
+    const distance =
+        Math.abs(oldMidi - newMidi);
+
+    if (distance === 12) {
+        return OCTAVE_JUMP_HOLD_MS;
+    }
+
+    return NOTE_HOLD_MS;
+}
+
+function autoCorrelate(buffer, sampleRate) {
+
+    const size = buffer.length;
 
     let rms = 0;
+
     for (let i = 0; i < size; i++) {
-        rms += buf[i] * buf[i];
+        rms += buffer[i] * buffer[i];
     }
 
     rms = Math.sqrt(rms / size);
@@ -94,25 +263,38 @@ function autoCorrelate(buf, sampleRate) {
         return -1;
     }
 
+    const maxSamples =
+        Math.floor(size / 2);
+
     let bestOffset = -1;
     let bestCorrelation = 0;
 
-    const maxSamples = Math.floor(size / 2);
-
-    for (let offset = 8; offset < maxSamples; offset++) {
+    for (let offset = 8;
+         offset < maxSamples;
+         offset++) {
 
         let correlation = 0;
 
-        for (let i = 0; i < maxSamples; i++) {
+        for (let i = 0;
+             i < maxSamples;
+             i++) {
+
             correlation += Math.abs(
-                buf[i] - buf[i + offset]
+                buffer[i] -
+                buffer[i + offset]
             );
         }
 
-        correlation = 1 - (correlation / maxSamples);
+        correlation =
+            1 -
+            (correlation / maxSamples);
 
-        if (correlation > bestCorrelation) {
-            bestCorrelation = correlation;
+        if (correlation >
+            bestCorrelation) {
+
+            bestCorrelation =
+                correlation;
+
             bestOffset = offset;
         }
     }
@@ -124,27 +306,72 @@ function autoCorrelate(buf, sampleRate) {
     return sampleRate / bestOffset;
 }
 
-function processAudio() {
+function updateStableNote(note) {
 
-    analyser.getFloatTimeDomainData(buffer);
+    const now = performance.now();
 
-    const pitch = autoCorrelate(
-        buffer,
-        audioContext.sampleRate
-    );
-
-    if (pitch > 0) {
-        noteDisplay.textContent =
-            frequencyToNote(pitch);
+    if (note === displayedNote) {
+        candidateNote = null;
+        candidateSince = 0;
+        return;
     }
 
-    animationId = requestAnimationFrame(processAudio);
+    if (note !== candidateNote) {
+        candidateNote = note;
+        candidateSince = now;
+        return;
+    }
+
+    const holdTime =
+        requiredHoldTime(note);
+
+    if (
+        now - candidateSince >= holdTime
+    ) {
+
+        displayedNote = note;
+
+        noteDisplay.textContent = note;
+
+		updateTabDisplay(note);
+    }
+}
+
+function processAudio() {
+
+    analyser.getFloatTimeDomainData(
+        buffer
+    );
+
+    const pitch =
+        autoCorrelate(
+            buffer,
+            audioContext.sampleRate
+        );
+
+    if (pitch > 0) {
+
+        const note =
+            frequencyToNote(pitch);
+
+        updateStableNote(note);
+    }
+
+    animationId =
+        requestAnimationFrame(
+            processAudio
+        );
 }
 
 async function start() {
+
     try {
 
-        stream = await navigator.mediaDevices.getUserMedia({
+        stream =
+            await navigator
+                .mediaDevices
+                .getUserMedia({
+
             audio: {
                 echoCancellation: false,
                 noiseSuppression: false,
@@ -152,57 +379,127 @@ async function start() {
             }
         });
 
-        audioContext = new AudioContext();
+        audioContext =
+            new AudioContext();
 
         const source =
-            audioContext.createMediaStreamSource(stream);
+            audioContext
+                .createMediaStreamSource(
+                    stream
+                );
 
-        analyser = audioContext.createAnalyser();
+        analyser =
+            audioContext
+                .createAnalyser();
+
         analyser.fftSize = 4096;
 
         source.connect(analyser);
 
-        buffer = new Float32Array(analyser.fftSize);
+        buffer =
+            new Float32Array(
+                analyser.fftSize
+            );
 
-        startBtn.style.display = "none";
-        stopBtn.style.display = "inline-block";
+        startBtn.style.display =
+            "none";
+
+        stopBtn.style.display =
+            "inline-block";
 
         processAudio();
 
     } catch (err) {
+
         console.error(err);
-        alert("Konnte Mikrofon nicht öffnen");
+
+        alert(
+            "Could not access microphone"
+        );
     }
 }
 
 async function stop() {
 
+
     if (animationId) {
-        cancelAnimationFrame(animationId);
+
+        cancelAnimationFrame(
+            animationId
+        );
+
         animationId = null;
     }
 
     if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+
+        stream
+            .getTracks()
+            .forEach(
+                t => t.stop()
+            );
+
         stream = null;
     }
 
     if (audioContext) {
+
         await audioContext.close();
+
         audioContext = null;
     }
 
     analyser = null;
     buffer = null;
 
-    noteDisplay.textContent = "";
+    candidateNote = null;
+    candidateSince = 0;
+    displayedNote = null;
 
-    stopBtn.style.display = "none";
-    startBtn.style.display = "inline-block";
+	tabOctaveOffset = 0;
+    noteDisplay.textContent = "";
+    tabDisplay.textContent = "";
+
+    stopBtn.style.display =
+        "none";
+
+    startBtn.style.display =
+        "inline-block";
 }
 
-startBtn.addEventListener("click", start);
-stopBtn.addEventListener("click", stop);
+octaveDownBtn.addEventListener(
+    "click",
+    () => {
+
+        tabOctaveOffset--;
+
+        if (displayedNote) {
+            updateTabDisplay(displayedNote);
+        }
+    }
+);
+
+octaveUpBtn.addEventListener(
+    "click",
+    () => {
+
+        tabOctaveOffset++;
+
+        if (displayedNote) {
+            updateTabDisplay(displayedNote);
+        }
+    }
+);
+
+startBtn.addEventListener(
+    "click",
+    start
+);
+
+stopBtn.addEventListener(
+    "click",
+    stop
+);
 
 </script>
 
