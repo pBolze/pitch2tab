@@ -2,81 +2,460 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chromatic Harmonica Tabs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1b1e">
+<meta name="color-scheme" content="dark">
+<title>Chromatische Mundharmonika-Tabs</title>
 
 <style>
+:root {
+    --bg: #0d1b1e;
+    --bg-glow: #17353a;
+    --panel: #132428;
+    --line: rgba(233, 238, 239, 0.09);
+    --text: #e9eeef;
+    --muted: #8aa0a4;
+    --brass: #e0ab4a;
+    --brass-deep: #b98524;
+    --coral: #ea6a56;
+    --coral-deep: #c24a38;
+    --ink: #10201f;
+    --chrome-hi: #f1f4f5;
+    --chrome-lo: #b4bdc1;
+    --font: "Avenir Next", "Segoe UI Variable", "Segoe UI", system-ui,
+            -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: var(--bg);
+}
+
 body {
     margin: 0;
-    background: #1e1e1e;
-    color: white;
-    font-family: Arial, sans-serif;
-    display: flex;
-    height: 100vh;
-    align-items: center;
-    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background:
+        radial-gradient(120% 60% at 50% -10%, var(--bg-glow) 0%, transparent 70%),
+        var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 #app {
-    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding:
+        calc(18px + env(safe-area-inset-top))
+        calc(20px + env(safe-area-inset-right))
+        calc(20px + env(safe-area-inset-bottom))
+        calc(20px + env(safe-area-inset-left));
 }
 
-button {
-    font-size: 1.4rem;
-    padding: 12px 32px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
+/* ---------- Header ---------- */
+
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
 }
 
-#startBtn {
-    background: #2e8b57;
-    color: white;
+.top h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
 }
 
-#stopBtn {
-    background: #c0392b;
-    color: white;
+.top h1 span {
+    color: var(--brass);
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.status .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    opacity: 0.55;
+}
+
+.status .on {
     display: none;
 }
 
+/* ---------- Stage ---------- */
+
+.stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+.plate,
+.note-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    border-radius: 28px;
+    text-align: center;
+}
+
+/* The tab: engraved on a chrome cover plate, like the instrument itself */
+.plate {
+    flex: 1.35;
+    min-height: 190px;
+    padding: 18px 16px 22px;
+    color: var(--ink);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 38%),
+        linear-gradient(160deg, var(--chrome-hi) 0%, #d3d9dc 45%, var(--chrome-lo) 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+        0 18px 40px -18px rgba(0, 0, 0, 0.7);
+    transition: box-shadow 0.4s ease;
+}
+
+.note-card {
+    flex: 1;
+    min-height: 150px;
+    padding: 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+}
+
+.label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.plate .label {
+    color: rgba(16, 32, 31, 0.6);
+}
+
+.note-card .label {
+    color: var(--muted);
+}
+
+#tabDisplay,
 #noteDisplay {
-    margin-top: 35px;
-    min-height: 90px;
-    font-size: 5rem;
-    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
 }
 
 #tabDisplay {
-    min-height: 70px;
-    font-size: 3rem;
-    color: #66ccff;
+    flex: 1;
+    min-height: 0;
+    padding: 6px 0;
+    font-size: clamp(3.4rem, 21vw, 6.6rem);
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+#noteDisplay {
+    flex: 1;
+    min-height: 0;
+    padding-top: 4px;
+    font-size: clamp(3rem, 17vw, 5.2rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+}
+
+#tabDisplay:empty::before,
+#noteDisplay:empty::before {
+    content: "\2013";
+    font-size: 0.55em;
+    opacity: 0.28;
+}
+
+/* ---------- Controls ---------- */
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
 }
 
 #octaveControls {
-    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+button {
+    font-family: inherit;
+    border: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: transform 0.12s ease, filter 0.2s ease, background-color 0.2s ease;
+}
+
+button:active {
+    transform: scale(0.97);
+}
+
+button:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
 }
 
 #octaveControls button {
-    margin: 0 8px;
+    margin: 0;
+    min-height: 54px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--panel);
+    color: var(--text);
     font-size: 1rem;
-    padding: 8px 16px;
+    font-weight: 600;
+}
+
+#startBtn,
+#stopBtn {
+    width: 100%;
+    min-height: 68px;
+    padding: 0 24px;
+    border-radius: 22px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+#startBtn {
+    background: linear-gradient(180deg, var(--brass) 0%, var(--brass-deep) 100%);
+    color: #231905;
+    box-shadow: 0 10px 28px -10px rgba(224, 171, 74, 0.55),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+#stopBtn {
+    background: linear-gradient(180deg, var(--coral) 0%, var(--coral-deep) 100%);
+    color: #fff;
+    display: none;
+    box-shadow: 0 10px 28px -10px rgba(234, 106, 86, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+@media (hover: hover) {
+    #octaveControls button:hover {
+        background: #1a3136;
+    }
+    #startBtn:hover,
+    #stopBtn:hover {
+        filter: brightness(1.08);
+    }
+}
+
+/* ---------- Octave readout ---------- */
+
+#octaveValue {
+    display: block;
+    min-width: 52px;
+    padding: 0 4px;
+    text-align: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    transition: color 0.2s ease;
+}
+
+#octaveValue.shifted {
+    color: var(--brass);
+}
+
+/* ---------- Error message ---------- */
+
+.error {
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid rgba(234, 106, 86, 0.5);
+    border-radius: 16px;
+    background: rgba(234, 106, 86, 0.12);
+    color: var(--text);
+    font-size: 0.92rem;
+    line-height: 1.4;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.error[hidden] {
+    display: none;
+}
+
+/* ---------- Listening state (pure CSS, driven by the stop button's visibility) ---------- */
+
+body:has(#stopBtn[style*="inline-block"]) .status {
+    color: var(--text);
+    border-color: rgba(234, 106, 86, 0.45);
+}
+
+body:has(#stopBtn[style*="inline-block"]) .status .off {
+    display: none;
+}
+
+body:has(#stopBtn[style*="inline-block"]) .status .on {
+    display: inline;
+}
+
+body:has(#stopBtn[style*="inline-block"]) .status .dot {
+    background: var(--coral);
+    opacity: 1;
+    animation: pulse 1.6s ease-out infinite;
+}
+
+body:has(#stopBtn[style*="inline-block"]) .plate {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+        0 0 0 2px rgba(224, 171, 74, 0.55),
+        0 18px 40px -18px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(234, 106, 86, 0.6); }
+    70%  { box-shadow: 0 0 0 8px rgba(234, 106, 86, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(234, 106, 86, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+/* ---------- Landscape phones / short screens ---------- */
+
+@media (orientation: landscape) and (max-height: 520px) {
+    #app {
+        max-width: 860px;
+        gap: 12px;
+        padding-top: calc(10px + env(safe-area-inset-top));
+    }
+    .stage {
+        flex-direction: row;
+    }
+    .plate,
+    .note-card {
+        min-height: 0;
+        flex: 1;
+    }
+    #tabDisplay {
+        font-size: clamp(2.6rem, 12vh, 4.6rem);
+    }
+    #noteDisplay {
+        font-size: clamp(2.2rem, 10vh, 3.6rem);
+    }
+    .controls {
+        flex-direction: row;
+        align-items: stretch;
+    }
+    #octaveControls {
+        flex: 1.4;
+    }
+    #startBtn,
+    #stopBtn {
+        flex: 1;
+        min-height: 54px;
+        font-size: 1.1rem;
+    }
+}
+
+@media (max-width: 340px) {
+    #app { padding-left: 14px; padding-right: 14px; }
+    #octaveValue { min-width: 44px; }
+    #octaveControls button { font-size: 0.92rem; }
 }
 </style>
 </head>
 <body>
 
 <div id="app">
-    <button id="startBtn">Start</button>
-    <button id="stopBtn">Stop</button>
 
-    <div id="noteDisplay"></div>
-	<div id="tabDisplay"></div>
+    <header class="top">
+        <h1>Pitch<span>2</span>Tab</h1>
+        <div class="status" role="status">
+            <i class="dot" aria-hidden="true"></i>
+            <span class="off">Bereit</span>
+            <span class="on">Hört zu</span>
+        </div>
+    </header>
 
-	<div id="octaveControls">
-		<button id="octaveDownBtn">Octave -1</button>
-		<button id="octaveUpBtn">Octave +1</button>
-	</div>
+    <p id="errorMsg" class="error" role="alert" hidden></p>
+
+    <main class="stage">
+        <section class="note-card" aria-label="Erkannte Note">
+            <span class="label">Note</span>
+            <div id="noteDisplay"></div>
+        </section>
+
+        <section class="plate" aria-label="Mundharmonika-Tab">
+            <span class="label">Tab</span>
+            <div id="tabDisplay"></div>
+        </section>
+    </main>
+
+    <footer class="controls">
+        <div id="octaveControls">
+            <button id="octaveDownBtn">Oktave −1</button>
+            <output id="octaveValue" aria-label="Aktuelle Oktavverschiebung">0</output>
+            <button id="octaveUpBtn">Oktave +1</button>
+        </div>
+
+        <button id="startBtn">Start</button>
+        <button id="stopBtn">Stopp</button>
+    </footer>
 </div>
 
 <script>
@@ -87,6 +466,8 @@ const noteDisplay = document.getElementById("noteDisplay");
 const tabDisplay = document.getElementById("tabDisplay");
 const octaveDownBtn = document.getElementById("octaveDownBtn");
 const octaveUpBtn = document.getElementById("octaveUpBtn");
+const octaveValue = document.getElementById("octaveValue");
+const errorMsg = document.getElementById("errorMsg");
 
 let audioContext = null;
 let analyser = null;
@@ -98,58 +479,59 @@ let candidateNote = null;
 let candidateSince = 0;
 let displayedNote = null;
 let tabOctaveOffset = 0;
+let wakeLock = null;
 
 const NOTE_HOLD_MS = 50;
 const OCTAVE_JUMP_HOLD_MS = 100;
 
 const NOTE_NAMES = [
-    "C", "#C", "D", "#D", "E", "F",
-    "#F", "G", "#G", "A", "#A", "B"
+    "C", "C#", "D", "D#", "E", "F",
+    "F#", "G", "G#", "A", "A#", "B"
 ];
 
 const HARMONICA_TABS = {
 
     "C4":  "1",
-    "#C4": ">1",
+    "C#4": ">1",
     "D4":  "-1",
-    "#D4": ">-1",
+    "D#4": ">-1",
     "E4":  "2",
     "F4":  "-2",
-    "#F4": ">-2",
+    "F#4": ">-2",
     "G4":  "3",
-    "#G4": ">3",
+    "G#4": ">3",
     "A4":  "-3",
-    "#A4": ">-3",
+    "A#4": ">-3",
     "B4":  "-4",
 
     "C5":  "4",
-    "#C5": ">4",
+    "C#5": ">4",
     "D5":  "-5",
-    "#D5": ">-5",
+    "D#5": ">-5",
     "E5":  "6",
     "F5":  "-6",
-    "#F5": ">-6",
+    "F#5": ">-6",
     "G5":  "7",
-    "#G5": ">7",
+    "G#5": ">7",
     "A5":  "-7",
-    "#A5": ">-7",
+    "A#5": ">-7",
     "B5":  "-8",
 
     "C6":  "8",
-    "#C6": ">8",
+    "C#6": ">8",
     "D6":  "-9",
-    "#D6": ">-9",
+    "D#6": ">-9",
     "E6":  "10",
     "F6":  "-10",
-    "#F6": ">-10",
+    "F#6": ">-10",
     "G6":  "11",
-    "#G6": ">11",
+    "G#6": ">11",
     "A6":  "-11",
-    "#A6": ">-11",
+    "A#6": ">-11",
     "B6":  "-12",
 
     "C7":  "12",
-    "#C7": ">12"
+    "C#7": ">12"
 };
 
 function frequencyToMidi(freq) {
@@ -178,7 +560,7 @@ function frequencyToNote(freq) {
 function noteToMidi(note) {
 
     const match =
-        note.match(/^(#?[A-G])(-?\d+)$/);
+        note.match(/^([A-G]#?)(-?\d+)$/);
 
     if (!match) return null;
 
@@ -202,6 +584,21 @@ function transposeNote(note, semitones) {
     }
 
     return midiToNote(midi + semitones);
+}
+
+function updateOctaveDisplay() {
+
+    octaveValue.textContent =
+        tabOctaveOffset > 0
+            ? "+" + tabOctaveOffset
+            : tabOctaveOffset < 0
+                ? "−" + Math.abs(tabOctaveOffset)
+                : "0";
+
+    octaveValue.classList.toggle(
+        "shifted",
+        tabOctaveOffset !== 0
+    );
 }
 
 function updateTabDisplay(note) {
@@ -247,6 +644,17 @@ function requiredHoldTime(note) {
     return NOTE_HOLD_MS;
 }
 
+// Tonhöhenerkennung nach dem YIN-Verfahren (de Cheveigné & Kawahara, 2002).
+// Der Funktionsname bleibt erhalten, damit der Aufrufer unverändert ist.
+// Rückgabe: Frequenz in Hz oder -1, wenn kein klarer Ton erkannt wurde.
+const PITCH_MIN_HZ = 80;
+const PITCH_MAX_HZ = 3000;
+const YIN_WINDOW = 1024;
+const YIN_THRESHOLD = 0.15;
+const YIN_FALLBACK_THRESHOLD = 0.25;
+
+let yinDiff = null;
+
 function autoCorrelate(buffer, sampleRate) {
 
     const size = buffer.length;
@@ -263,47 +671,110 @@ function autoCorrelate(buffer, sampleRate) {
         return -1;
     }
 
-    const maxSamples =
-        Math.floor(size / 2);
+    const tauMin =
+        Math.max(2, Math.floor(sampleRate / PITCH_MAX_HZ));
 
-    let bestOffset = -1;
-    let bestCorrelation = 0;
+    const tauMax =
+        Math.min(
+            Math.ceil(sampleRate / PITCH_MIN_HZ),
+            size - YIN_WINDOW - 1
+        );
 
-    for (let offset = 8;
-         offset < maxSamples;
-         offset++) {
-
-        let correlation = 0;
-
-        for (let i = 0;
-             i < maxSamples;
-             i++) {
-
-            correlation += Math.abs(
-                buffer[i] -
-                buffer[i + offset]
-            );
-        }
-
-        correlation =
-            1 -
-            (correlation / maxSamples);
-
-        if (correlation >
-            bestCorrelation) {
-
-            bestCorrelation =
-                correlation;
-
-            bestOffset = offset;
-        }
-    }
-
-    if (bestCorrelation < 0.9) {
+    if (tauMax <= tauMin + 2) {
         return -1;
     }
 
-    return sampleRate / bestOffset;
+    // Die neuesten Samples liegen am Ende des Puffers.
+    const start = size - YIN_WINDOW - tauMax;
+
+    if (!yinDiff || yinDiff.length < tauMax + 1) {
+        yinDiff = new Float64Array(tauMax + 1);
+    }
+
+    const d = yinDiff;
+
+    // Differenzfunktion, direkt kumulativ normalisiert (CMNDF)
+    d[0] = 1;
+
+    let running = 0;
+
+    for (let tau = 1; tau <= tauMax; tau++) {
+
+        let sum = 0;
+
+        for (let j = 0; j < YIN_WINDOW; j++) {
+
+            const delta =
+                buffer[start + j] -
+                buffer[start + j + tau];
+
+            sum += delta * delta;
+        }
+
+        running += sum;
+
+        d[tau] =
+            running > 0
+                ? (sum * tau) / running
+                : 1;
+    }
+
+    // Erstes Tal unter dem Schwellwert = Grundton
+    let bestTau = -1;
+
+    for (let tau = tauMin; tau < tauMax; tau++) {
+
+        if (d[tau] < YIN_THRESHOLD) {
+
+            while (tau + 1 < tauMax &&
+                   d[tau + 1] < d[tau]) {
+                tau++;
+            }
+
+            bestTau = tau;
+            break;
+        }
+    }
+
+    // Kein klares Tal: tiefstes Minimum nur bei ausreichender Güte
+    if (bestTau < 0) {
+
+        let minTau = tauMin;
+
+        for (let tau = tauMin; tau < tauMax; tau++) {
+            if (d[tau] < d[minTau]) {
+                minTau = tau;
+            }
+        }
+
+        if (d[minTau] >= YIN_FALLBACK_THRESHOLD) {
+            return -1;
+        }
+
+        bestTau = minTau;
+    }
+
+    if (bestTau <= 1 || bestTau >= tauMax) {
+        return -1;
+    }
+
+    // Parabolische Interpolation für Sub-Sample-Genauigkeit
+    const a = d[bestTau - 1];
+    const b = d[bestTau];
+    const c = d[bestTau + 1];
+
+    const denominator = a - 2 * b + c;
+
+    let shift =
+        denominator !== 0
+            ? 0.5 * (a - c) / denominator
+            : 0;
+
+    if (Math.abs(shift) > 1) {
+        shift = 0;
+    }
+
+    return sampleRate / (bestTau + shift);
 }
 
 function updateStableNote(note) {
@@ -363,7 +834,102 @@ function processAudio() {
         );
 }
 
+function showError(message) {
+    errorMsg.textContent = message;
+    errorMsg.hidden = false;
+}
+
+function hideError() {
+    errorMsg.hidden = true;
+    errorMsg.textContent = "";
+}
+
+function describeMicError(err) {
+
+    const name = err && err.name;
+
+    if (!window.isSecureContext ||
+        !navigator.mediaDevices) {
+        return "Das Mikrofon ist nur über eine sichere " +
+               "Verbindung (HTTPS) verfügbar. " +
+               "Öffne die Seite über https://.";
+    }
+
+    if (name === "NotAllowedError" ||
+        name === "SecurityError") {
+        return "Mikrofonzugriff blockiert. Erlaube den Zugriff " +
+               "in den Browser-Einstellungen und tippe erneut " +
+               "auf Start.";
+    }
+
+    if (name === "NotFoundError" ||
+        name === "OverconstrainedError") {
+        return "Kein Mikrofon gefunden. Schließe ein " +
+               "Mikrofon an und versuche es erneut.";
+    }
+
+    if (name === "NotReadableError" ||
+        name === "AbortError") {
+        return "Das Mikrofon wird gerade von einer anderen " +
+               "App verwendet. Schließe sie und versuche " +
+               "es erneut.";
+    }
+
+    return "Das Mikrofon konnte nicht gestartet werden. " +
+           "Bitte versuche es erneut.";
+}
+
+async function acquireWakeLock() {
+
+    if (!("wakeLock" in navigator) || wakeLock) {
+        return;
+    }
+
+    try {
+
+        const lock =
+            await navigator.wakeLock.request("screen");
+
+        if (!audioContext) {
+            lock.release().catch(() => {});
+            return;
+        }
+
+        wakeLock = lock;
+
+        lock.addEventListener("release", () => {
+            if (wakeLock === lock) {
+                wakeLock = null;
+            }
+        });
+
+    } catch (err) {
+        console.warn(err);
+    }
+}
+
+function releaseWakeLock() {
+
+    if (wakeLock) {
+        const lock = wakeLock;
+        wakeLock = null;
+        lock.release().catch(() => {});
+    }
+}
+
+document.addEventListener(
+    "visibilitychange",
+    () => {
+        if (document.visibilityState === "visible" &&
+            audioContext) {
+            acquireWakeLock();
+        }
+    }
+);
+
 async function start() {
+
+    hideError();
 
     try {
 
@@ -409,17 +975,40 @@ async function start() {
 
         processAudio();
 
+        acquireWakeLock();
+
     } catch (err) {
 
         console.error(err);
 
-        alert(
-            "Could not access microphone"
-        );
+        if (animationId) {
+            cancelAnimationFrame(animationId);
+            animationId = null;
+        }
+
+        if (stream) {
+            stream.getTracks().forEach(t => t.stop());
+            stream = null;
+        }
+
+        if (audioContext) {
+            audioContext.close().catch(() => {});
+            audioContext = null;
+        }
+
+        analyser = null;
+        buffer = null;
+
+        stopBtn.style.display = "none";
+        startBtn.style.display = "inline-block";
+
+        showError(describeMicError(err));
     }
 }
 
 async function stop() {
+
+    releaseWakeLock();
 
 
     if (animationId) {
@@ -457,6 +1046,7 @@ async function stop() {
     displayedNote = null;
 
 	tabOctaveOffset = 0;
+    updateOctaveDisplay();
     noteDisplay.textContent = "";
     tabDisplay.textContent = "";
 
@@ -472,6 +1062,7 @@ octaveDownBtn.addEventListener(
     () => {
 
         tabOctaveOffset--;
+        updateOctaveDisplay();
 
         if (displayedNote) {
             updateTabDisplay(displayedNote);
@@ -484,6 +1075,7 @@ octaveUpBtn.addEventListener(
     () => {
 
         tabOctaveOffset++;
+        updateOctaveDisplay();
 
         if (displayedNote) {
             updateTabDisplay(displayedNote);
