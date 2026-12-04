@@ -296,6 +296,53 @@ button:focus-visible {
     }
 }
 
+/* ---------- Harp selector ---------- */
+
+.harp {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.harp label {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+#harpSelect {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 40px 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background-color: var(--panel);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1.5 1.5 7 7l5.500-5.500' fill='none' stroke='%238aa0a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#harpSelect:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
+}
+
+#harpSelect option {
+    background: var(--panel);
+    color: var(--text);
+}
+
 /* ---------- Octave readout ---------- */
 
 #octaveValue {
@@ -432,6 +479,15 @@ body:has(#stopBtn[style*="inline-block"]) .plate {
         </div>
     </header>
 
+    <div class="harp">
+        <label for="harpSelect">Mundharmonika</label>
+        <select id="harpSelect">
+            <option value="chromatic">Chromatisch, 12 Löcher (C)</option>
+            <option value="richter-c">Richter C</option>
+            <option value="richter-eb">Richter Eb</option>
+        </select>
+    </div>
+
     <p id="errorMsg" class="error" role="alert" hidden></p>
 
     <main class="stage">
@@ -468,6 +524,7 @@ const octaveDownBtn = document.getElementById("octaveDownBtn");
 const octaveUpBtn = document.getElementById("octaveUpBtn");
 const octaveValue = document.getElementById("octaveValue");
 const errorMsg = document.getElementById("errorMsg");
+const harpSelect = document.getElementById("harpSelect");
 
 let audioContext = null;
 let analyser = null;
@@ -489,7 +546,7 @@ const NOTE_NAMES = [
     "F#", "G", "G#", "A", "A#", "B"
 ];
 
-const HARMONICA_TABS = {
+const CHROMATIC_TABS = {
 
     "C4":  "1",
     "C#4": ">1",
@@ -533,6 +590,62 @@ const HARMONICA_TABS = {
     "C7":  "12",
     "C#7": ">12"
 };
+
+// Richter-Mundharmonika (10 Löcher) in C. Blasen = Zahl, Ziehen = "-Zahl",
+// Töne mit Bending: ' = Halbton, '' = Ganzton, ''' = 1,5 Töne tiefer.
+// Doppelt vorkommende Töne (z. B. G4 = 3 blasen / 2 ziehen) zeigen die
+// Blas-Variante; Overblows und Overdraws sind nicht enthalten.
+const RICHTER_C_TABS = {
+    "C4": "1",    "C#4": "-1'",  "D4": "-1",
+    "E4": "2",    "F4": "-2''",  "F#4": "-2'",
+    "G4": "3",    "G#4": "-3'''", "A4": "-3''",
+    "A#4": "-3'", "B4": "-3",
+    "C5": "4",    "C#5": "-4'",  "D5": "-4",
+    "E5": "5",    "F5": "-5",
+    "G5": "6",    "G#5": "-6'",  "A5": "-6",
+    "B5": "-7",
+    "C6": "7",    "C#6": "-8'",  "D6": "-8",
+    "D#6": "8'",  "E6": "8",     "F6": "-9",
+    "F#6": "9'",  "G6": "9",     "G#6": "-10'",
+    "A6": "-10",  "B6": "10'",   "C7": "10"
+};
+
+function shiftTabs(tabs, semitones) {
+
+    const shifted = {};
+
+    for (const note of Object.keys(tabs)) {
+        shifted[
+            midiToNote(noteToMidi(note) + semitones)
+        ] = tabs[note];
+    }
+
+    return shifted;
+}
+
+const HARPS = {
+    "chromatic":  CHROMATIC_TABS,
+    "richter-c":  RICHTER_C_TABS,
+    "richter-eb": shiftTabs(RICHTER_C_TABS, 3)
+};
+
+const HARP_STORAGE_KEY = "pitch2tab.harp";
+
+let HARMONICA_TABS = CHROMATIC_TABS;
+
+function setHarp(id) {
+
+    if (!HARPS[id]) {
+        id = "chromatic";
+    }
+
+    HARMONICA_TABS = HARPS[id];
+    harpSelect.value = id;
+
+    if (displayedNote) {
+        updateTabDisplay(displayedNote);
+    }
+}
 
 function frequencyToMidi(freq) {
     return Math.round(
@@ -1055,6 +1168,29 @@ async function stop() {
 
     startBtn.style.display =
         "inline-block";
+}
+
+harpSelect.addEventListener(
+    "change",
+    () => {
+
+        setHarp(harpSelect.value);
+
+        try {
+            localStorage.setItem(
+                HARP_STORAGE_KEY,
+                harpSelect.value
+            );
+        } catch (err) {
+            // Speichern nicht möglich – Auswahl gilt nur für diese Sitzung
+        }
+    }
+);
+
+try {
+    setHarp(localStorage.getItem(HARP_STORAGE_KEY));
+} catch (err) {
+    setHarp("chromatic");
 }
 
 octaveDownBtn.addEventListener(
